@@ -812,9 +812,25 @@
         <h2 class="fak-h">PAR Exam Prep App</h2>
         <p class="fak-lede">Timed 60-question practice exams on the real 2-hour clock, the visual study guide, flashcards, and your saved progress &mdash; on phone, tablet, or computer.</p>
         <p class="fak-price">$149 <span>one-time &middot; yours for life</span></p>
-        <button class="fak-btn" type="button" data-buy-plan="app-lifetime-149" onclick="fakShowRegister()">Enroll &amp; Pay &mdash; $149</button>
-        <p class="fak-note">No subscription, no renewals. Create your student account to enroll &mdash; your lifetime access is activated as soon as your payment is confirmed.</p>
+        <form id="fak-form-buy" novalidate>
+          <div class="fak-field">
+            <label for="fak-buy-name">Full name</label>
+            <input id="fak-buy-name" type="text" autocomplete="name" required />
+          </div>
+          <div class="fak-field">
+            <label for="fak-buy-email">Email</label>
+            <input id="fak-buy-email" type="email" autocomplete="email" required />
+          </div>
+          <div class="fak-field">
+            <label for="fak-buy-phone">Phone</label>
+            <input id="fak-buy-phone" type="tel" autocomplete="tel" required />
+          </div>
+          <p class="fak-msg" id="fak-buy-msg" hidden></p>
+          <button class="fak-btn" id="fak-btn-buy" type="submit">Continue to Secure Payment &rarr;</button>
+        </form>
+        <p class="fak-note">No subscription, no renewals. You pay first, then create your student account &mdash; your lifetime access is activated as soon as your payment is confirmed.</p>
         <button class="fak-link" type="button" onclick="fakShowLogin()">Already have an account? Sign in</button>
+        <button class="fak-link" type="button" onclick="fakShowRegister()">Already paid? Create your account</button>
       </div>
       <div class="fak-tabs" id="fak-authtabs" hidden role="tablist" aria-label="Sign in or create account">
         <button class="fak-tabbtn on" id="fak-tab-login" type="button" role="tab">Sign in</button>
@@ -850,7 +866,7 @@
           <input id="fak-reg-password" type="password" autocomplete="new-password" required minlength="6" />
         </div>
         <button class="fak-btn" id="fak-btn-register" type="submit">Create account</button>
-        <p class="fak-note">Creating an account does not open the course by itself. Your account stays pending until your enrollment is confirmed and the account is activated.</p>
+        <p class="fak-note">Your account is created in a pending state. Once your payment is confirmed, your account is activated and the full app opens.</p>
         <p class="fak-note">Already have an account? <button class="fak-link" type="button" onclick="fakShowLogin()">Sign in</button></p>
       </form>
     </div>
@@ -874,6 +890,49 @@
     document.getElementById('fak-authtabs').hidden = false;
     document.getElementById('fak-tab-register').click();
   }
+
+  // Pay-first enrollment: collect name, email and phone, save the lead to the CRM,
+  // then send the student to the Stripe checkout. The student account is created
+  // after payment, when Stripe returns the student to /app?paid=1.
+  var FAK_APP_PAY_LINK = 'https://buy.stripe.com/14AfZg8926936jD2fd9IQ03';
+  document.getElementById('fak-form-buy').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var name = document.getElementById('fak-buy-name').value.trim();
+    var email = document.getElementById('fak-buy-email').value.trim();
+    var phone = document.getElementById('fak-buy-phone').value.trim();
+    var msg = document.getElementById('fak-buy-msg');
+    if (!name || !email || email.indexOf('@') === -1 || !phone) {
+      msg.hidden = false;
+      msg.textContent = 'Please add your name, a valid email, and your phone number so we can match your payment to your account.';
+      return;
+    }
+    msg.hidden = true;
+    var btn = document.getElementById('fak-btn-buy');
+    btn.disabled = true;
+    btn.textContent = 'Taking you to secure payment...';
+    try {
+      var fd = new FormData();
+      fd.append('entry.1255250737', name);
+      fd.append('entry.498156819', phone);
+      fd.append('entry.1712062357', email);
+      fd.append('entry.1591284290', 'Not sure yet \u2014 help me decide');
+      fd.append('entry.1751385635', 'App purchase started at flightexamprep.com/app \u2014 PAR Exam Prep App, Lifetime Access $149. Awaiting Stripe payment.');
+      fetch('https://docs.google.com/forms/d/e/1FAIpQLSeU_RcX_3B_LJL3D-AYWqWvJaEJtDMDtGW62mwubmagd0Ur8Q/formResponse', { method: 'POST', mode: 'no-cors', body: fd }).catch(function () {});
+    } catch (err) {}
+    var url = FAK_APP_PAY_LINK + (FAK_APP_PAY_LINK.indexOf('?') === -1 ? '?' : '&') + 'prefilled_email=' + encodeURIComponent(email);
+    setTimeout(function () { window.location.href = url; }, 400);
+  });
+
+  // Returning from Stripe after payment: open account creation directly.
+  window.addEventListener('load', function () {
+    if (/[?&]paid=1/.test(location.search)) {
+      setTimeout(function () {
+        fakShowRegister();
+        var m = document.getElementById('fak-msg');
+        if (m) { m.hidden = false; m.textContent = 'Payment received. Create your account below to finish setting up your access.'; }
+      }, 700);
+    }
+  });
 </script>
 <noscript><div style="position:fixed;inset:0;background:#FFF7ED;color:#0B3049;font-family:sans-serif;padding:40px 20px;z-index:10000;">This course requires JavaScript and a student sign-in. Please enable JavaScript and reload.</div></noscript>
 
