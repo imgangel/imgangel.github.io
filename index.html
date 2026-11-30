@@ -824,7 +824,7 @@
                         </ul>
                     </div>
 
-                    <a href="#enroll-form" onclick="selectIntent('Virtual Ground School — $750', 'As soon as possible', '')" class="block text-center gradient-gold-coral text-white font-extrabold py-4 rounded-2xl gold-shadow hover:opacity-95 transition-all">I'm Ready &mdash; Enroll &amp; Pay $499 &mdash; Save $250</a>
+                    <a href="#enroll-form" onclick="selectIntent('Virtual Ground School — $750', 'As soon as possible', '')" data-buy-plan="black-friday-ground-school" class="block text-center gradient-gold-coral text-white font-extrabold py-4 rounded-2xl gold-shadow hover:opacity-95 transition-all">I'm Ready &mdash; Enroll &amp; Pay $499 &mdash; Save $250</a>
 <a href="#enroll-form" onclick="selectIntent('Virtual Ground School — $750', 'Just researching for now', '')" class="block text-center bg-white text-skyBlueDark border-2 border-skyBlue font-extrabold py-4 rounded-2xl hover:bg-sky-50 transition-all mt-3">I'm Still Thinking &mdash; Send Me More Info</a>
                 </div>
 
@@ -1158,11 +1158,54 @@
             }
         }
 
+        // Stripe Payment Links — filled in when the links are created in the Stripe dashboard.
+        // A visitor who clicked an "Enroll & Pay" button (data-buy-plan) is sent to the matching
+        // Stripe checkout right after the information form saves to the CRM. Info-only paths never redirect.
+        var FAK_PAY_LINKS = {
+            'black-friday-ground-school': 'https://buy.stripe.com/3cIcN4dtmbtn9vPaLJ9IQ00',
+            'ground-school-750': 'https://buy.stripe.com/fZu5kC60UfJD23nf1Z9IQ01',
+            'sim-3000': 'https://buy.stripe.com/3cI6oG9d69lf23ng639IQ02'
+        };
+        window.__fakPayPlan = '';
+        document.addEventListener('click', function (e) {
+            var b = e.target.closest ? e.target.closest('[data-buy-plan]') : null;
+            if (b) {
+                window.__fakPayPlan = b.getAttribute('data-buy-plan');
+                var sb = document.querySelector('#enroll-form form button[type="submit"]');
+                if (sb) { sb.innerHTML = 'Continue to Secure Payment &rarr;'; }
+            }
+        });
+        (function () {
+            var origIntent = selectIntent;
+            selectIntent = function (planName, timeline, notesText) {
+                if (timeline === 'Just researching for now') {
+                    window.__fakPayPlan = '';
+                    var sb = document.querySelector('#enroll-form form button[type="submit"]');
+                    if (sb) { sb.innerHTML = 'Submit Enrollment Request &rarr;'; }
+                }
+                return origIntent(planName, timeline, notesText);
+            };
+            var origPlan = selectPlan;
+            selectPlan = function (planName) {
+                if (planName === 'Not sure yet — help me decide') { window.__fakPayPlan = ''; }
+                return origPlan(planName);
+            };
+        })();
+
         // Enrollment Form Handler — posts to the F.A.K. Leads CRM (Google Form)
         function submitEnrollment() {
             const form = document.querySelector('#enroll-form form');
             if (form) { form.style.display = 'none'; }
             document.getElementById('enrollment-success').classList.remove('hidden');
+            var url = window.__fakPayPlan ? (FAK_PAY_LINKS[window.__fakPayPlan] || '') : '';
+            if (url) {
+                var emailField = document.querySelector('input[name="entry.1712062357"]');
+                var email = emailField ? emailField.value.trim() : '';
+                if (email) { url += (url.indexOf('?') === -1 ? '?' : '&') + 'prefilled_email=' + encodeURIComponent(email); }
+                var p = document.querySelector('#enrollment-success p');
+                if (p) { p.textContent = 'Your information is saved. Taking you to secure checkout to complete your enrollment.'; }
+                setTimeout(function () { window.location.href = url; }, 1200);
+            }
             return true;
         }
     </script>
