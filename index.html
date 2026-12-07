@@ -1259,8 +1259,10 @@
             function alreadySeen() { try { return !!localStorage.getItem(KEY); } catch (e) { return false; } }
             function markSeen() { try { localStorage.setItem(KEY, '1'); } catch (e) {} }
             function showLeadPopup() {
-                if (shown || alreadySeen()) { return; }
-                shown = true; markSeen();
+                var testMode = false;
+                try { testMode = new URLSearchParams(window.location.search).get('popup') === 'test'; } catch (e) {}
+                if (shown || (!testMode && alreadySeen())) { return; }
+                shown = true; if (!testMode) { markSeen(); }
                 var p = document.getElementById('lead-popup');
                 p.classList.remove('hidden'); p.classList.add('flex');
             }
